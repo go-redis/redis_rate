@@ -206,6 +206,27 @@ func TestAllowAtMost_IncrementZero(t *testing.T) {
 	require.InDelta(t, res.ResetAfter, 100*time.Millisecond, float64(10*time.Millisecond))
 }
 
+func TestAllowAtMost_PartialGrantPreservesFractionalQuota(t *testing.T) {
+	ctx := context.Background()
+	l := rateLimiter()
+	const key = "partial_grant"
+
+	// Seed 90 minutes of debt, leaving one and a half tokens at the new rate.
+	seedLimit := redis_rate.Limit{Rate: 2, Period: time.Hour, Burst: 3}
+	seed, err := l.AllowN(ctx, key, seedLimit, 3)
+	require.NoError(t, err)
+	require.Equal(t, 3, seed.Allowed)
+
+	limit := redis_rate.Limit{Rate: 1, Period: time.Hour, Burst: 3}
+	res, err := l.AllowAtMost(ctx, key, limit, 3)
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Allowed)
+	require.Equal(t, 0, res.Remaining)
+	// One granted token adds one hour of debt. The old code charged another
+	// half hour and reported a reset time of three hours.
+	require.InDelta(t, 150*time.Minute, res.ResetAfter, float64(time.Minute))
+}
+
 func BenchmarkAllow(b *testing.B) {
 	ctx := context.Background()
 	l := rateLimiter()

@@ -113,7 +113,8 @@ if remaining < 1 then
 end
 
 if remaining < cost then
-  cost = remaining
+  -- Charge only the whole tokens granted to the caller.
+  cost = math.floor(remaining)
   remaining = 0
 else
   remaining = remaining - cost
